@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Search Finder</title>
+<meta name="theme-color" content="#ffd23f">
+<meta name="apple-mobile-web-app-title" content="Word Search">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Find hidden words, hear them spoken and learn what they mean.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, playful puzzle-book, clear for kids and adults
+   IDEA: the cover of a pocket word-search book, grid as the page
+   PICTURE: the live letter grid itself, large, with circled/highlighted letters
+   COLOUR and TYPE: sunflower yellow ground, deep ink, cobalt marker accent; Fredoka + Nunito
+   LAYOUT: modest title band, grid left/word list + definition card right; stacks under 860px */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffd23f,#1b1730);--paper:light-dark(#fffdf5,#262142);--ink:light-dark(#1d1a2f,#f4f1ff);
+--soft:light-dark(#5b566e,#b9b3d6);--line:light-dark(#e8e1c4,#3a3460);--acc:light-dark(#2f5bea,#7c9bff);
+--accSoft:light-dark(#cdd9ff,#34408a);--shadow:light-dark(#c9a100,#0d0b1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;margin:0;line-height:1.05;text-wrap:balance}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{padding-bottom:8px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+header p{margin:4px 0 0;color:var(--ink);opacity:.8}
+main{max-width:1240px;margin:auto;padding:8px max(4vw,16px) 48px}
+.panel{background:var(--paper);border-radius:22px;box-shadow:0 6px 0 var(--shadow);padding:clamp(14px,2vw,22px)}
+.modes{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:16px}
+.tabs{display:flex;align-self:flex-start;background:var(--paper);border-radius:999px;padding:4px;box-shadow:0 4px 0 var(--shadow)}
+.tab{border:0;background:none;color:var(--ink);font:600 16px Fredoka,sans-serif;padding:10px 18px;border-radius:999px;min-height:44px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1 1 360px}
+input[type=text],select{font:16px Nunito,sans-serif;min-height:44px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--paper);color:var(--ink)}
+input[type=text]{flex:1 1 200px}
+button{font:600 16px Fredoka,sans-serif;min-height:44px;padding:8px 18px;border-radius:14px;border:0;cursor:pointer;background:var(--acc);color:#fff}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,.cell:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+.gridwrap{position:relative}
+.grid{display:grid;gap:2px;user-select:none;touch-action:manipulation;aspect-ratio:1}
+.cell{display:grid;place-items:center;border:0;padding:0;min-height:0;background:none;color:var(--ink);font:600 clamp(14px,2.6vw,26px) Fredoka,sans-serif;border-radius:50%;position:relative;aspect-ratio:1;cursor:pointer;transition:transform .12s}
+.cell:hover{background:var(--line)}
+.cell.sel{transform:scale(1.06)}
+.circle .cell.sel{box-shadow:inset 0 0 0 3px var(--acc);color:var(--acc)}
+.highlight .cell{border-radius:6px}
+.highlight .cell.sel{background:var(--accSoft);color:var(--ink)}
+.cell.found{color:var(--ink)}
+.circle .cell.found{box-shadow:inset 0 0 0 3px var(--fc)}
+.highlight .cell.found{background:var(--fc);color:#1d1a2f}
+.circle .cell.found.sel{box-shadow:inset 0 0 0 3px var(--acc),0 0 0 3px var(--fc)}
+.status{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:12px;color:var(--soft)}
+.status b{color:var(--ink)}
+.side{display:grid;gap:16px}
+.words{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.words li{font:600 15px Fredoka,sans-serif;letter-spacing:.04em;padding:6px 12px;border-radius:999px;border:2px solid var(--line)}
+.words li.done{text-decoration:line-through;opacity:.55;border-color:transparent;background:var(--line)}
+.words button{all:unset;cursor:pointer}
+.def h3{font-size:clamp(28px,4vw,40px);letter-spacing:.02em;word-break:break-word}
+.def .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;color:var(--soft);font-size:14px}
+.def p{margin:10px 0 0;font-size:17px;max-width:60ch}
+.def .empty{color:var(--soft)}
+.speak{display:inline-flex;gap:8px;align-items:center}
+.speak svg{width:20px;height:20px}
+.settings{display:grid;gap:12px}
+.settings fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.settings legend{font:600 15px Fredoka,sans-serif;margin-bottom:6px;width:100%}
+.chip input{position:absolute;opacity:0}
+.chip span{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);cursor:pointer}
+.chip input:checked+span{border-color:var(--acc);background:var(--accSoft);color:var(--ink)}
+.chip input:focus-visible+span{outline:3px solid var(--acc)}
+.picks{display:flex;flex-wrap:wrap;gap:6px;width:100%}.picks button{min-height:36px;padding:4px 12px;font-size:14px;background:var(--paper);color:var(--ink);border:2px solid var(--line)}
+.toast{min-height:24px;margin-top:8px;font-size:15px;color:var(--ink)}
+.win{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--paper) 88%,transparent);border-radius:16px;text-align:center;padding:20px}
+.win.on{display:grid}
+.win h2{font-size:40px;margin-bottom:8px}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cell{font-size:clamp(13px,4.4vw,22px)}.tab{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){.cell{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Word Search Finder</h1>
+    <p>Tap the letters of a hidden word. Find it and hear it spoken, with its meaning.</p>
+  </div>
+  <button type="button" id="installBtn" class="ghost" hidden style="background:var(--paper)">Install as app</button>
+</header>
+<main>
+  <div class="modes">
+    <div class="tabs" role="tablist" aria-label="Puzzle mode">
+      <button class="tab" role="tab" id="tabAuto" aria-selected="true">Surprise puzzle</button>
+      <button class="tab" role="tab" id="tabTheme" aria-selected="false">Pick a theme</button>
+    </div>
+    <form class="ctl" id="autoCtl">
+      <button type="submit" id="newAuto">New puzzle</button>
+      <span class="note" id="autoNote" style="margin:0"></span>
+    </form>
+    <form class="ctl" id="themeCtl" hidden>
+      <label for="themeIn" class="note" style="margin:0;width:100%">Type a theme, or tap one below.</label>
+      <input type="text" id="themeIn" placeholder="Type a theme" maxlength="60" autocomplete="off">
+      <button type="submit" id="makeTheme">Make puzzle</button>
+      <div class="picks" id="picks" aria-label="Themes"></div>
+    </form>
+  </div>
+
+  <div class="game">
+    <section class="panel gridwrap" aria-label="Puzzle grid">
+      <div id="grid" class="grid circle"></div>
+      <div class="status">
+        <span id="themeLbl"></span>
+        <span><b id="foundN">0</b> of <b id="totalN">0</b> found</span>
+        <button class="ghost" id="clearSel" type="button">Clear my taps</button>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="win" id="win"><div><h2>All found!</h2><p>Every word is circled. Ready for another?</p><button id="again" type="button">Play again</button></div></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel def" aria-live="polite" id="defCard">
+        <div class="meta"><span>Word meaning</span></div>
+        <h3 id="defWord" class="empty">Find a word</h3>
+        <p id="defText" class="empty">When you tap every letter of a hidden word, it shows up here and is read aloud.</p>
+        <p><button class="ghost speak" id="sayBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Say it again</button></p>
+      </section>
+
+      <section class="panel">
+        <h2 style="font-size:22px">Words to find</h2>
+        <ul class="words" id="words"></ul>
+      </section>
+
+      <section class="panel settings" aria-label="Settings">
+        <h2 style="font-size:22px">Settings</h2>
+        <fieldset>
+          <legend>When I tap a letter</legend>
+          <label class="chip"><input type="radio" name="mark" value="circle" checked><span>Circle it</span></label>
+          <label class="chip"><input type="radio" name="mark" value="highlight"><span>Highlight it</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Difficulty</legend>
+          <label class="chip"><input type="radio" name="lvl" value="easy"><span>Easy</span></label>
+          <label class="chip"><input type="radio" name="lvl" value="medium" checked><span>Medium</span></label>
+          <label class="chip"><input type="radio" name="lvl" value="hard"><span>Hard</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Reading aloud</legend>
+          <label class="chip"><input type="checkbox" id="readDef" checked><span>Also read the meaning</span></label>
+        </fieldset>
+        <p class="note" style="margin:0">Easy: 10 by 10, across and down. Medium: 12 by 12, adds diagonals. Hard: 14 by 14, words can run backwards too.</p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+{
+const BANK = {
+  Animals:[["ELEPHANT","A very large gray animal with a long trunk and big ears."],["GIRAFFE","A tall African animal with a very long neck and legs."],["PENGUIN","A black and white bird that cannot fly but swims very well."],["KANGAROO","An Australian animal that hops and carries its baby in a pouch."],["TIGER","A big wild cat with orange fur and black stripes."],["ZEBRA","An African animal like a horse, with black and white stripes."],["OTTER","A playful animal that swims and eats fish."],["RABBIT","A small furry animal with long ears that hops."],["MONKEY","A clever, playful animal that climbs trees and has a long tail."],["PARROT","A brightly colored bird that can copy sounds and words."],["TURTLE","A reptile with a hard shell that it can hide inside."],["WOLF","A wild animal like a large dog that lives and hunts in packs."]],
+  Space:[["PLANET","A large round object that travels around a star."],["COMET","A ball of ice and dust with a glowing tail that travels around the sun."],["GALAXY","A huge group of billions of stars held together by gravity."],["ORBIT","The curved path one object takes around another in space."],["ROCKET","A vehicle pushed by burning fuel that can fly into space."],["ASTEROID","A rocky object, smaller than a planet, that circles the sun."],["NEBULA","A giant cloud of gas and dust in space where stars can form."],["MOON","A natural object that travels around a planet."],["SATURN","The sixth planet from the sun, famous for its rings."],["GRAVITY","The force that pulls objects toward each other."],["ASTRONAUT","A person trained to travel and work in space."],["METEOR","A streak of light made when a space rock burns up in the air."]],
+  Ocean:[["WHALE","A huge sea mammal that breathes air through a blowhole."],["CORAL","A hard, colorful sea structure built by tiny animals."],["DOLPHIN","A smart, friendly sea mammal that lives in groups."],["SHARK","A large fish with sharp teeth and a fin on its back."],["OCTOPUS","A sea animal with a soft body and eight arms."],["TIDE","The regular rising and falling of the sea's surface."],["SEAWEED","Plants and algae that grow in the sea."],["CRAB","A sea animal with a hard shell and claws that walks sideways."],["JELLYFISH","A soft sea animal with a see-through body and stinging tentacles."],["REEF","A ridge of rock or coral near the surface of the sea."],["WAVE","A moving ridge of water on the surface of the sea."],["ANCHOR","A heavy metal hook dropped to keep a boat in place."]],
+  Food:[["BANANA","A long curved fruit with a yellow peel."],["PIZZA","A flat bread baked with toppings like cheese and tomato sauce."],["CARROT","An orange root vegetable that is crunchy and sweet."],["BREAD","A food made by baking a dough of flour, water and yeast."],["CHEESE","A food made from pressed milk curds."],["PASTA","Noodles made from wheat dough, like spaghetti."],["APPLE","A round crunchy fruit with red, green or yellow skin."],["SOUP","A liquid food made by cooking vegetables, meat or beans in water."],["PANCAKE","A thin, flat cake cooked in a pan, often eaten for breakfast."],["MANGO","A sweet tropical fruit with orange flesh and a big seed."],["HONEY","A sweet, sticky food made by bees from flower nectar."],["SALAD","A dish of mixed raw vegetables, often with dressing."]],
+  Weather:[["RAIN","Water that falls from clouds in drops."],["THUNDER","The loud rumbling sound that follows lightning."],["CLOUD","A white or gray mass of tiny water drops floating in the sky."],["SNOW","Soft white flakes of frozen water that fall from the sky."],["RAINBOW","An arc of colors in the sky made when sunlight shines through rain."],["TORNADO","A violent, spinning column of wind that reaches the ground."],["BREEZE","A gentle, light wind."],["FOG","A thick cloud near the ground that makes it hard to see."],["SUNNY","Bright with lots of sunshine."],["HAIL","Small balls of ice that fall from storm clouds."],["STORM","Bad weather with strong winds, rain and sometimes lightning."],["FROST","A thin layer of ice crystals that forms on cold surfaces."]],
+  Sports:[["SOCCER","A game where two teams kick a ball to score goals."],["TENNIS","A game where players hit a ball over a net with rackets."],["BASEBALL","A game where players hit a ball with a bat and run around bases."],["HOCKEY","A game played on ice where players hit a puck with sticks."],["GOAL","The place you aim the ball to score, or the point you score."],["REFEREE","The official who makes sure players follow the rules."],["SWIMMING","Moving through water using your arms and legs."],["TEAM","A group of people who play or work together."],["MEDAL","A metal disk given as a prize for winning or taking part."],["RACE","A contest to see who is the fastest."],["COACH","A person who trains and teaches players."],["STADIUM","A large place with seats around a field for watching sports."]],
+  Music:[["PIANO","A large instrument played by pressing black and white keys."],["GUITAR","An instrument with strings that you strum or pick."],["DRUM","An instrument you hit to make a beat."],["RHYTHM","A pattern of beats in music."],["MELODY","A series of notes that make a tune."],["VIOLIN","A small wooden instrument with strings played with a bow."],["CHOIR","A group of people who sing together."],["TRUMPET","A brass instrument you play by blowing and pressing valves."],["CONCERT","A live music performance for an audience."],["SONG","A short piece of music with words that are sung."],["TEMPO","How fast or slow a piece of music is played."],["FLUTE","A thin wind instrument played by blowing across a hole."]],
+  Nature:[["FOREST","A large area covered with trees."],["RIVER","A large stream of water that flows toward the sea."],["MOUNTAIN","A very high, steep piece of land."],["FLOWER","The colorful part of a plant that makes seeds."],["MEADOW","A field of grass and wildflowers."],["VALLEY","Low land between hills or mountains."],["CANYON","A deep valley with steep rocky sides, often cut by a river."],["DESERT","A dry place that gets very little rain."],["LEAF","A flat, usually green part of a plant that grows from a stem."],["SEED","A small part of a plant that can grow into a new plant."],["WATERFALL","A place where a river flows over a cliff and falls down."],["ISLAND","A piece of land with water all around it."]],
+  Dinosaurs:[["FOSSIL","The hardened remains or print of a plant or animal from long ago."],["RAPTOR","A fast, meat-eating dinosaur that walked on two legs."],["TREX","Short for Tyrannosaurus rex, a huge meat-eating dinosaur with tiny arms."],["JURASSIC","A time period about 150 to 200 million years ago when many dinosaurs lived."],["EXTINCT","No longer alive anywhere on Earth."],["STEGOSAUR","A plant-eating dinosaur with bony plates along its back."],["CLAW","A sharp, curved nail on an animal's foot."],["HERBIVORE","An animal that eats only plants."],["CARNIVORE","An animal that eats meat."],["SKELETON","The frame of bones inside a body."],["EGG","An oval object laid by birds and reptiles that a baby hatches from."],["VOLCANO","A mountain that can blow out hot melted rock, ash and gas."]],
+  Kitchen:[["SPOON","A tool with a small bowl on a handle, used for eating or stirring."],["OVEN","A box-shaped appliance that heats food to bake or roast it."],["FORK","A tool with prongs used to pick up food."],["KETTLE","A pot used for boiling water."],["BLENDER","A machine that chops and mixes food into a smooth liquid."],["FRIDGE","A cold cabinet that keeps food fresh."],["SPATULA","A flat tool used to flip or spread food."],["PLATE","A flat dish that food is served on."],["TOASTER","A machine that browns slices of bread."],["APRON","A cloth worn over clothes to keep them clean while cooking."],["RECIPE","A set of instructions for making a dish."],["SINK","A basin with a tap where you wash dishes."]],
+  Insects:[["BUTTERFLY","An insect with large, colorful wings."],["BEETLE","An insect with hard wing covers on its back."],["ANT","A tiny insect that lives in large, organized groups."],["BEE","A flying insect that makes honey and helps flowers grow."],["LADYBUG","A small round beetle, usually red with black spots."],["CRICKET","A jumping insect that chirps by rubbing its wings."],["MOTH","A night-flying insect similar to a butterfly."],["DRAGONFLY","A fast-flying insect with a long body and four clear wings."],["ANTENNA","One of two thin feelers on an insect's head."],["LARVA","The young, worm-like stage of an insect after it hatches."],["WASP","A flying insect with a narrow waist that can sting."],["HIVE","A home where bees live together."]],
+  Travel:[["AIRPLANE","A vehicle with wings that flies through the air."],["TRAIN","A line of connected cars that runs on rails."],["BICYCLE","A vehicle with two wheels that you pedal."],["SUBMARINE","A ship that can travel underwater."],["SUITCASE","A case with a handle for carrying clothes on a trip."],["PASSPORT","An official document that lets you travel to other countries."],["TICKET","A piece of paper or code that lets you ride or enter."],["MAP","A drawing that shows where places are."],["HELICOPTER","An aircraft lifted by spinning blades on top."],["FERRY","A boat that carries people and cars across water."],["BUS","A large vehicle that carries many passengers."],["JOURNEY","A trip from one place to another."]],
+  Body:[["HEART","The organ that pumps blood around your body."],["BRAIN","The organ in your head that controls thinking and movement."],["LUNGS","The organs in your chest that help you breathe."],["ELBOW","The joint in the middle of your arm where it bends."],["SKELETON","The frame of bones inside your body."],["MUSCLE","Body tissue that tightens and relaxes to make you move."],["STOMACH","The organ where food goes to be broken down."],["KNEE","The joint in the middle of your leg where it bends."],["THUMB","The short, thick finger on the side of your hand."],["TOOTH","A hard white part in your mouth used for biting and chewing."],["ANKLE","The joint that connects your foot to your leg."],["BLOOD","The red liquid that carries oxygen around your body."]],
+  School:[["PENCIL","A tool for writing or drawing, made of wood with graphite inside."],["TEACHER","A person who helps others learn."],["LIBRARY","A place with many books you can read or borrow."],["ERASER","A rubber object used to rub out pencil marks."],["SCIENCE","The study of the natural world through watching and testing."],["RECESS","A break during the school day for play."],["HOMEWORK","School work that you do at home."],["RULER","A straight strip used to measure and draw lines."],["BACKPACK","A bag carried on your back with straps over the shoulders."],["LESSON","A period of time spent learning about something."],["MATH","The study of numbers, shapes and patterns."],["SPELLING","Putting letters in the right order to make words."]]
+};
+const SYN = {Animals:"animal animals zoo pet pets wildlife jungle safari farm",Space:"space planets planet stars star astronomy universe solar galaxy rocket",Ocean:"ocean sea beach marine fish underwater water",Food:"food foods fruit fruits eat eating snacks vegetables meals",Weather:"weather seasons climate storms sky rain",Sports:"sport sports games olympics ball fitness",Music:"music instruments band songs singing",Nature:"nature outdoors park camping plants earth geography",School:"school classroom learning study education",Dinosaurs:"dinosaur dinosaurs dino dinos prehistoric fossils jurassic",Kitchen:"kitchen cooking baking utensils chef",Insects:"insect insects bugs bug butterflies bees",Travel:"travel transport transportation vehicles vehicle cars trains planes trip vacation holiday",Body:"body human anatomy health doctor"};
+const LVL = {easy:{n:10,dirs:[[0,1],[1,0]],count:8},medium:{n:12,dirs:[[0,1],[1,0],[1,1],[-1,1]],count:10},hard:{n:14,dirs:[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]],count:12}};
+const COLORS = ["#ffb4a2","#a0e7a0","#ffd6a5","#bde0fe","#e2c2ff","#fdffb6","#9bf6ff","#ffc6ff","#caffbf","#f1c0e8","#a3c4f3","#ffcfd2"];
+const $ = id => document.getElementById(id);
+const store = { get(k,d){try{const v=localStorage.getItem("ws_"+k);return v==null?d:v}catch(e){return d}}, set(k,v){try{localStorage.setItem("ws_"+k,v)}catch(e){}} };
+
+let game = null, sel = [], mode = "auto", lastTheme = "", sample = null, tts = null, lastFound = null;
+
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lvl = () => LVL[document.querySelector("input[name=lvl]:checked").value];
+
+function build(theme, entries){
+  const L = lvl(), n = L.n;
+  const pool = shuffle(entries.filter(e=>e[0].length>=3 && e[0].length<=n));
+  const grid = Array.from({length:n},()=>Array(n).fill(""));
+  const placed = [];
+  for(const [w,d] of pool){
+    if(placed.length>=L.count) break;
+    let ok=false;
+    for(let t=0;t<300 && !ok;t++){
+      const [dr,dc]=L.dirs[Math.floor(Math.random()*L.dirs.length)];
+      const r0=Math.floor(Math.random()*n), c0=Math.floor(Math.random()*n);
+      const r1=r0+dr*(w.length-1), c1=c0+dc*(w.length-1);
+      if(r1<0||r1>=n||c1<0||c1>=n) continue;
+      let fits=true;
+      for(let i=0;i<w.length;i++){const g=grid[r0+dr*i][c0+dc*i]; if(g && g!==w[i]){fits=false;break}}
+      if(!fits) continue;
+      const cells=[];
+      for(let i=0;i<w.length;i++){grid[r0+dr*i][c0+dc*i]=w[i];cells.push((r0+dr*i)*n+c0+dc*i)}
+      placed.push({word:w,def:d,cells,found:false,color:COLORS[placed.length%COLORS.length]});
+      ok=true;
+    }
+  }
+  const AZ="ABCDEFGHIJKLMNOPRSTUVWY";
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(!grid[r][c]) grid[r][c]=AZ[Math.floor(Math.random()*AZ.length)];
+  placed.sort((a,b)=>a.word.localeCompare(b.word));
+  game = {theme,n,grid,words:placed};
+  sel = [];
+  render();
+}
+
+function render(){
+  const g=$("grid"), n=game.n;
+  g.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  g.innerHTML = game.grid.flat().map((ch,i)=>`<button class="cell" type="button" data-i="${i}" aria-label="${ch}, row ${Math.floor(i/n)+1} column ${i%n+1}">${ch}</button>`).join("");
+  $("themeLbl").innerHTML = `Theme: <b>${esc(game.theme)}</b>`;
+  $("win").classList.remove("on");
+  lastFound=null; $("sayBtn").hidden=true;
+  $("defWord").textContent="Find a word"; $("defWord").classList.add("empty");
+  $("defText").textContent="When you tap every letter of a hidden word, it shows up here and is read aloud."; $("defText").classList.add("empty");
+  paint();
+}
+
+function paint(){
+  const cells=$("grid").children, foundColor={};
+  for(const w of game.words) if(w.found) for(const c of w.cells) foundColor[c]=w.color;
+  for(let i=0;i<cells.length;i++){
+    const el=cells[i];
+    el.classList.toggle("sel",sel.includes(i));
+    el.classList.toggle("found",i in foundColor);
+    el.setAttribute("aria-pressed",sel.includes(i));
+    if(i in foundColor) el.style.setProperty("--fc",foundColor[i]); else el.style.removeProperty("--fc");
+  }
+  $("words").innerHTML = game.words.map((w,k)=>`<li class="${w.found?"done":""}">${w.found?`<button type="button" data-k="${k}" title="Show meaning">${w.word}</button>`:w.word}</li>`).join("");
+  const f=game.words.filter(w=>w.found).length;
+  $("foundN").textContent=f; $("totalN").textContent=game.words.length;
+  $("clearSel").disabled=!sel.length;
+}
+
+function tap(i){
+  const at=sel.indexOf(i);
+  if(at>=0) sel.splice(at,1); else sel.push(i);
+  toast("");
+  const set=new Set(sel);
+  const hit=game.words.find(w=>!w.found && w.cells.length===set.size && w.cells.every(c=>set.has(c)));
+  if(hit){
+    hit.found=true; sel=[];
+    paint(); show(hit, true);
+    if(game.words.every(w=>w.found)) setTimeout(()=>$("win").classList.add("on"),900);
+    return;
+  }
+  const maxLen=Math.max(0,...game.words.filter(w=>!w.found).map(w=>w.word.length));
+  if(sel.length>maxLen) toast("That's more letters than any word left. Tap a letter again to undo it, or clear your taps.");
+  paint();
+}
+
+function show(w, speakIt){
+  lastFound=w;
+  $("defWord").textContent=w.word.charAt(0)+w.word.slice(1).toLowerCase();
+  $("defText").textContent=w.def;
+  $("defWord").classList.remove("empty"); $("defText").classList.remove("empty");
+  $("sayBtn").hidden=false;
+  if(speakIt) say(w);
+}
+
+async function say(w){
+  const word=w.word.toLowerCase();
+  const text = $("readDef").checked ? `${word}. ${w.def}` : word;
+  if(tts){ try{ await tts.speak(text); return }catch(e){ if(e && e.code==="viewer_stopped") return; } }
+  try{
+    if("speechSynthesis" in window){
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text); u.rate=.95; u.lang="en-US";
+      speechSynthesis.speak(u);
+    }
+  }catch(e){}
+}
+
+function toast(t){ $("toast").textContent=t }
+
+function matchTheme(q){
+  const words=q.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  for(const [k,v] of Object.entries(SYN)){ const s=v.split(" "); if(words.some(x=>s.includes(x)||s.includes(x.replace(/s$/,"")))) return k; }
+  return null;
+}
+
+function autoPuzzle(){
+  const keys=Object.keys(BANK).filter(k=>k!==game?.theme);
+  const k=keys[Math.floor(Math.random()*keys.length)];
+  build(k, BANK[k]);
+  toast("");
+}
+
+async function themePuzzle(q){
+  q=q.trim().slice(0,60);
+  if(!q){ toast("Type a theme first, like \"dinosaurs\"."); $("themeIn").focus(); return }
+  lastTheme=q; store.set("theme",q);
+  if(sample){
+    const btn=$("makeTheme"); btn.disabled=true; btn.textContent="Making words…";
+    toast(`Thinking up ${q} words…`);
+    try{
+      const n=lvl().n;
+      const prompt=`Create a word list for a family-friendly word search puzzle on the theme: "${q}".
+Give 16 different single English words closely related to the theme. Each word must be 3 to ${n} letters, letters A-Z only, no spaces, hyphens or apostrophes, and suitable for all ages.
+For each word write one short, plain-English definition (one sentence, under 20 words) that a 10-year-old can understand.
+Reply with JSON only, in this exact shape: {"words":[{"word":"EXAMPLE","definition":"..."}]}`;
+      let data;
+      if(typeof sample.json==="function"){ data=await sample.json(prompt,{modelTier:"quick"}) }
+      else { const r=await sample(prompt,{modelTier:"quick"}); data=JSON.parse(r.text.slice(r.text.indexOf("{"),r.text.lastIndexOf("}")+1)) }
+      const seen=new Set();
+      const list=(data&&Array.isArray(data.words)?data.words:[]).map(o=>[String(o.word||"").toUpperCase().replace(/[^A-Z]/g,""),String(o.definition||"").trim()])
+        .filter(([w,d])=>w.length>=3&&w.length<=n&&d&&!seen.has(w)&&seen.add(w));
+      if(list.length<5) throw {code:"few"};
+      build(q.charAt(0).toUpperCase()+q.slice(1), list);
+      toast("");
+    }catch(e){
+      if(e && e.code==="not_granted") sample=null;
+      fallbackTheme(q, true);
+    }finally{ btn.disabled=false; btn.textContent="Make puzzle" }
+  } else fallbackTheme(q, false);
+}
+
+function fallbackTheme(q, failed){
+  const k=matchTheme(q);
+  if(k){ build(k,BANK[k]); toast(failed?`Custom words weren't available just now, so here's the ${k} puzzle.`:"") }
+  else { const keys=Object.keys(BANK); toast(`I don't have a "${q}" list yet. Tap one of the themes above.`) }
+}
+
+function setMode(m){
+  mode=m;
+  $("tabAuto").setAttribute("aria-selected",m==="auto"); $("tabTheme").setAttribute("aria-selected",m==="theme");
+  $("autoCtl").hidden=m!=="auto"; $("themeCtl").hidden=m!=="theme";
+  if(m==="theme") $("themeIn").focus();
+  toast("");
+}
+
+function applyMark(){
+  const m=document.querySelector("input[name=mark]:checked").value;
+  $("grid").className="grid "+m; store.set("mark",m);
+  $("win").querySelector("p").textContent=`Every word is ${m==="circle"?"circled":"highlighted"}. Ready for another?`;
+}
+
+// events
+$("grid").addEventListener("click",e=>{const c=e.target.closest(".cell"); if(c) tap(+c.dataset.i)});
+$("grid").addEventListener("keydown",e=>{
+  const c=e.target.closest(".cell"); if(!c) return;
+  const i=+c.dataset.i, n=game.n, mv={ArrowRight:1,ArrowLeft:-1,ArrowDown:n,ArrowUp:-n}[e.key];
+  if(mv!=null){ const j=i+mv; if(j>=0&&j<n*n){ e.preventDefault(); $("grid").children[j].focus() } }
+});
+$("words").addEventListener("click",e=>{const b=e.target.closest("button[data-k]"); if(b) show(game.words[+b.dataset.k], true)});
+$("clearSel").addEventListener("click",()=>{sel=[];toast("");paint()});
+$("sayBtn").addEventListener("click",()=>lastFound&&say(lastFound));
+$("tabAuto").addEventListener("click",()=>setMode("auto"));
+$("tabTheme").addEventListener("click",()=>setMode("theme"));
+$("autoCtl").addEventListener("submit",e=>{e.preventDefault();autoPuzzle()});
+$("themeCtl").addEventListener("submit",e=>{e.preventDefault();themePuzzle($("themeIn").value)});
+$("again").addEventListener("click",()=>{ if(mode==="theme"&&lastTheme) themePuzzle(lastTheme); else autoPuzzle() });
+document.querySelectorAll("input[name=mark]").forEach(r=>r.addEventListener("change",applyMark));
+document.querySelectorAll("input[name=lvl]").forEach(r=>r.addEventListener("change",()=>{store.set("lvl",r.value); if(game){ const t=game.theme; build(t, BANK[t]||game.words.map(w=>[w.word,w.def])) }}));
+$("readDef").addEventListener("change",e=>store.set("readDef",e.target.checked?"1":"0"));
+
+// restore settings
+const sm=store.get("mark","circle"), sl=store.get("lvl","medium");
+const mr=document.querySelector(`input[name=mark][value="${sm}"]`); if(mr) mr.checked=true;
+const lr=document.querySelector(`input[name=lvl][value="${sl}"]`); if(lr) lr.checked=true;
+$("readDef").checked=store.get("readDef","1")==="1";
+$("themeIn").value=store.get("theme","");
+applyMark();
+autoPuzzle();
+$("autoNote").textContent="Picks a random theme each time.";
+$("picks").innerHTML=Object.keys(BANK).map(k=>`<button type="button" data-t="${k}">${k}</button>`).join("");
+$("picks").addEventListener("click",e=>{const b=e.target.closest("button[data-t]"); if(b){ $("themeIn").value=b.dataset.t; themePuzzle(b.dataset.t) }});
+
+// install as app (browsers that support it) + offline support
+let deferred=null;
+window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); deferred=e; $("installBtn").hidden=false });
+$("installBtn").addEventListener("click",async()=>{ if(!deferred) return; deferred.prompt(); try{ await deferred.userChoice }catch(e){} deferred=null; $("installBtn").hidden=true });
+window.addEventListener("appinstalled",()=>{ $("installBtn").hidden=true });
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
